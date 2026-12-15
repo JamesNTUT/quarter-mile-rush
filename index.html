@@ -131,7 +131,7 @@
       <div class="panel">
         <div class="label">CONTROLS</div>
         <ul>
-          <li><b>Hold SPACE / ↑</b> : Gas (rev the engine at the start)</li>
+          <li><b>Hold SPACE / ↑</b> : Gas (rev the engine at the start, then the car stays on the gas by itself)</li>
           <li><b>→ or SHIFT</b> : Shift up (press on <span style="color:#39ff88">GREEN</span> to launch)</li>
           <li><b>N</b> : Nitro (once per race)</li>
           <li><b>ENTER</b> : Start / Restart &nbsp; <b>ESC</b> : Pause</li>
@@ -164,6 +164,7 @@
   <div id="results" class="screen">
     <h2 id="rTitle">YOU WIN!</h2>
     <p class="sub" id="rReason"></p>
+    <p class="tip" id="rTip" style="max-width:640px"></p>
     <table class="results-table"><tbody id="rTable"></tbody></table>
     <div class="row">
       <button class="btn" id="rGarage">GARAGE</button>
@@ -215,6 +216,7 @@ const CONFIG = {
   NITRO_POWER: 1.35,           // acceleration multiplier
   NITRO_SPEED_CAP: 1.06,       // nitro also raises each gear's top speed a bit
   COAST_DECEL: 1.2,            // slow-down when not on the gas (m/s²)
+  AUTO_GAS: true,              // true = after launch the car stays on the gas by itself (beginner-friendly)
 
   WIN_CASH: 100, PERFECT_CASH: 20, LOSE_CASH: 25,
   UPGRADE_COST: [150, 300, 500],
@@ -362,10 +364,15 @@ function playerStats() {
   };
 }
 function difficulty() { const u = save.upgrades; return u.engine + u.gearbox + u.nitro; } // 0..9
+// Rival strength goes from EASY (no upgrades, d = 0) to HARD (all upgrades, d = 9).
+const RIVAL_EASY = { power: 0.74, topSpeed: 0.88, reaction: 0.95, perfectChance: 0.10, slipChance: 0.50 };
+const RIVAL_HARD = { power: 1.18, topSpeed: 1.08, reaction: 0.30, perfectChance: 0.90, slipChance: 0.05 };
+function rivalLevel(key, d) { const t = Math.pow(d / 9, 1.4); // gentle at first, steeper near the end
+  return RIVAL_EASY[key] + (RIVAL_HARD[key] - RIVAL_EASY[key]) * t; }
 function rivalStats(d) {
   return {
-    power: 0.86 + 0.036 * d,        // weaker at the start, catches up as you upgrade
-    gearTops: CONFIG.GEAR_TOP_SPEED.map(s => s * (0.95 + 0.014 * d)),
+    power: rivalLevel('power', d),
+    gearTops: CONFIG.GEAR_TOP_SPEED.map(s => s * rivalLevel('topSpeed', d)),
     perfectZone: CONFIG.PERFECT_ZONE.slice(),
     nitroPower: CONFIG.NITRO_POWER + 0.03 * d,
     nitroTime: CONFIG.NITRO_TIME,
@@ -589,11 +596,12 @@ function startRace() {
   R.falseStart = false; R.over = false; R.endTimer = 0;
   R.reaction = null; R.lightsPlayed = 0; R.msgs = [];
   R.announcedAI = false; R.announcedPlayer = false;
+  R.gasOffTime = 0; // seconds the player let go of the gas during the race (for tips)
 
   // AI personality for this race (better at higher difficulty)
-  R.aiReaction = clamp(0.58 - 0.033 * d + rand(-0.08, 0.08), 0.15, 0.7);
-  R.aiLaunchRpm = Math.random() < Math.max(0.05, 0.4 - 0.04 * d) ? 0.9 : rand(0.45, 0.75);
-  const pPerfect = Math.min(0.92, 0.25 + 0.075 * d);
+  R.aiReaction = clamp(rivalLevel('reaction', d) + rand(-0.08, 0.08), 0.15, 1.1);
+  R.aiLaunchRpm = Math.random() < rivalLevel('slipChance', d) ? 0.9 : rand(0.45, 0.75);
+  const pPerfect = rivalLevel('perfectChance', d);
   R.aiShift = [];
   for (let g = 0; g < 4; g++) {
     const r = Math.random();
@@ -655,7 +663,8 @@ function updateRace(dt) {
 
   const aGas = aiControl(dt);
   stepCar(ai, dt, aGas);
-  stepCar(player, dt, player.finishTime === null && input.gas);
+  const playerGas = player.launched && CONFIG.AUTO_GAS ? true : input.gas;
+  stepCar(player, dt, player.finishTime === null && playerGas);
 
   if (ai.finishTime !== null && !R.announcedAI && player.finishTime === null) {
     R.announcedAI = true; addMsg(CONFIG.RIVAL.name + ' finished!', '#ff3b3b');
@@ -671,6 +680,8 @@ function updateRace(dt) {
     R.endTimer += dt;
     if ((ai.finishTime !== null && R.endTimer > 1.2) || R.endTimer > 3.5) finishRace();
   }
+
+  if (player.launched && player.finishTime === null && !playerGas) R.gasOffTime += dt;
 
   for (const m of R.msgs) m.t += dt;
   R.msgs = R.msgs.filter(m => m.t < 1.4);
@@ -699,6 +710,7 @@ function finishRace() {
   title.className = win ? 'win' : 'lose';
   $('rReason').textContent = R.falseStart ? 'You launched before the green light. Wait for GREEN, then shift!'
     : win ? `You beat ${CONFIG.RIVAL.name}!` : `${CONFIG.RIVAL.name} crossed the line first. Try again!`;
+  $('rTip').textContent = R.falseStart ? '' : raceTip(win);
 
   const fmt = (t) => t === null ? '--' : t.toFixed(2) + ' s';
   const rows = [
@@ -718,6 +730,16 @@ function finishRace() {
   $('pauseBtn').style.display = 'none';
   input.touchGas = false;
   showScreen('results');
+}
+
+// One helpful tip based on what cost the player the most time.
+function raceTip(win) {
+  if (R.reaction !== null && R.reaction > 0.7) return `Tip: your reaction was ${R.reaction.toFixed(2)} s. Have your finger on SHIFT and press it the moment the light turns GREEN.`;
+  if (R.gasOffTime > 0.5) return `Tip: you let go of the gas for ${R.gasOffTime.toFixed(1)} s. Keep holding GAS the whole race, even while shifting.`;
+  if (!player.nitroUsed) return 'Tip: you never used your NITRO (N). Fire it in 3rd or 4th gear for a big boost.';
+  if (player.perfects < 3) return 'Tip: shift when the needle is inside the GREEN part of the gauge for +5% speed.';
+  if (!win) return 'Tip: buy upgrades in the GARAGE with your cash.';
+  return '';
 }
 
 function togglePause() {
