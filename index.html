@@ -364,8 +364,8 @@ function playerStats() {
 function difficulty() { const u = save.upgrades; return u.engine + u.gearbox + u.nitro; } // 0..9
 function rivalStats(d) {
   return {
-    power: 1.0 + 0.022 * d,
-    gearTops: CONFIG.GEAR_TOP_SPEED.map(s => s * (1 + 0.01 * d)),
+    power: 0.86 + 0.036 * d,        // weaker at the start, catches up as you upgrade
+    gearTops: CONFIG.GEAR_TOP_SPEED.map(s => s * (0.95 + 0.014 * d)),
     perfectZone: CONFIG.PERFECT_ZONE.slice(),
     nitroPower: CONFIG.NITRO_POWER + 0.03 * d,
     nitroTime: CONFIG.NITRO_TIME,
@@ -591,9 +591,9 @@ function startRace() {
   R.announcedAI = false; R.announcedPlayer = false;
 
   // AI personality for this race (better at higher difficulty)
-  R.aiReaction = clamp(0.42 - 0.018 * d + rand(-0.08, 0.08), 0.15, 0.6);
-  R.aiLaunchRpm = Math.random() < Math.max(0.05, 0.25 - 0.02 * d) ? 0.9 : rand(0.45, 0.75);
-  const pPerfect = Math.min(0.92, 0.45 + 0.05 * d);
+  R.aiReaction = clamp(0.58 - 0.033 * d + rand(-0.08, 0.08), 0.15, 0.7);
+  R.aiLaunchRpm = Math.random() < Math.max(0.05, 0.4 - 0.04 * d) ? 0.9 : rand(0.45, 0.75);
+  const pPerfect = Math.min(0.92, 0.25 + 0.075 * d);
   R.aiShift = [];
   for (let g = 0; g < 4; g++) {
     const r = Math.random();
