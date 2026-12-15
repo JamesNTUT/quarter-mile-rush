@@ -92,6 +92,7 @@
     touch-action: none; cursor: pointer;
   }
   .tbtn.down { background: rgba(255, 255, 255, 0.35); }
+  .tbtn small { display: block; font-size: 12px; font-weight: normal; opacity: 0.85; margin-top: 2px; }
   #tGas   { right: 18px; bottom: 16px; width: 120px; height: 120px; border-color: #39ff88; color: #39ff88; }
   #tShift { left: 18px; bottom: 16px; width: 110px; height: 110px; border-color: #18e7ff; color: #18e7ff; }
   #tNitro { left: 30px; bottom: 140px; width: 86px; height: 86px; border-color: #4aa8ff; color: #4aa8ff; font-size: 15px; }
@@ -108,9 +109,9 @@
 
   <!-- Touch / mouse controls (shown during a race) -->
   <div id="touch">
-    <button class="tbtn" id="tNitro">NITRO</button>
-    <button class="tbtn" id="tShift">SHIFT</button>
-    <button class="tbtn" id="tGas">GAS</button>
+    <button class="tbtn" id="tNitro">NITRO<small>N</small></button>
+    <button class="tbtn" id="tShift">SHIFT<small>→ / Shift</small></button>
+    <button class="tbtn" id="tGas">GAS<small>Space / ↑</small></button>
   </div>
 
   <div class="topbtns">
@@ -1097,6 +1098,11 @@ function drawHUD() {
     ctx.font = 'bold 15px Trebuchet MS, Arial'; ctx.textAlign = 'center'; ctx.fillStyle = '#c9b8ff';
     ctx.fillText('Shift when the needle reaches the GREEN zone', 480, 92);
   }
+
+  // keyboard controls strip along the bottom
+  ctx.textAlign = 'center'; ctx.font = 'bold 12px Trebuchet MS, Arial';
+  ctx.fillStyle = 'rgba(201,184,255,0.9)';
+  ctx.fillText('KEYS:  SPACE / ↑ gas   •   → / SHIFT shift   •   N nitro   •   ESC pause', 480, 532);
 
   // floating messages
   ctx.textAlign = 'center';
